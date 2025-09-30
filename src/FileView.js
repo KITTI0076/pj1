@@ -4,20 +4,28 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 export default function FileView() {
   const { filename } = useParams();
   const navigate = useNavigate();
+  const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const mapDivRef = useRef(null); // ใช้ ref สำหรับ div map
-  const mapInstanceRef = useRef(null); // เก็บ instance ของแผนที่
+  const mapDivRef = useRef(null);
+  const mapInstanceRef = useRef(null);
 
-  // อ่านข้อมูลจาก localStorage
-  const files = JSON.parse(localStorage.getItem("files") || "{}");
-  let data = null;
-  try {
-    data = files[filename] ? JSON.parse(files[filename]) : null;
-  } catch {
-    data = null;
-  }
+  // โหลดข้อมูลโครงการ
+  useEffect(() => {
+    setIsLoading(true);
+    fetch('http://localhost:5000/api/projects')
+      .then(res => res.json())
+      .then(projects => {
+        const found = projects.find(p => p.filename === filename);
+        setData(found || null);
+        setIsLoading(false);
+      })
+      .catch(err => {
+        console.error("Fetch projects error:", err);
+        setIsLoading(false);
+      });
+  }, [filename]);
 
-  function parseArray(val) {
+  const parseArray = (val) => {
     if (Array.isArray(val)) return val;
     if (typeof val === "string") {
       try {
@@ -28,41 +36,18 @@ export default function FileView() {
       }
     }
     return [];
-  }
+  };
 
   const handleHome = () => {
     navigate('/');
   };
 
+  // โหลดและสร้างแผนที่ Leaflet
   useEffect(() => {
     if (!data || !data.lat || !data.lng || !mapDivRef.current) return;
 
-    // โหลด Leaflet ถ้ายังไม่มี
-    const loadLeaflet = () => {
-      if (!window.L) {
-        const leafletCss = document.createElement("link");
-        leafletCss.rel = "stylesheet";
-        leafletCss.href = "https://unpkg.com/leaflet/dist/leaflet.css";
-        document.head.appendChild(leafletCss);
-
-        const script = document.createElement("script");
-        script.src = "https://unpkg.com/leaflet/dist/leaflet.js";
-        script.async = true;
-        script.onload = () => createMap();
-        document.body.appendChild(script);
-
-        return () => {
-          document.head.removeChild(leafletCss);
-          document.body.removeChild(script);
-        };
-      } else {
-        createMap();
-      }
-    };
-
-    // สร้างแผนที่แค่ครั้งเดียว
     const createMap = () => {
-      if (mapInstanceRef.current) return; // ไม่สร้างซ้ำ
+      if (mapInstanceRef.current) return;
       const map = window.L.map(mapDivRef.current).setView([data.lat, data.lng], 13);
       window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; OpenStreetMap contributors',
@@ -82,16 +67,48 @@ export default function FileView() {
       setIsLoading(false);
     };
 
-    loadLeaflet();
+    if (!window.L) {
+      if (!document.querySelector('link[href="https://unpkg.com/leaflet/dist/leaflet.css"]')) {
+        const leafletCss = document.createElement("link");
+        leafletCss.rel = "stylesheet";
+        leafletCss.href = "https://unpkg.com/leaflet/dist/leaflet.css";
+        document.head.appendChild(leafletCss);
+      }
+      if (!document.querySelector('script[src="https://unpkg.com/leaflet/dist/leaflet.js"]')) {
+        const script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet/dist/leaflet.js";
+        script.async = true;
+        script.onload = () => createMap();
+        document.body.appendChild(script);
+      }
+    } else {
+      createMap();
+    }
 
-    // cleanup เฉพาะตอน unmount
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
     };
-  }, [data]); // ไม่ต้องใส่ isLoading ใน dependency
+  }, [data]);
+
+  // แสดง Loading Spinner
+  if (isLoading) {
+    return (
+      <div style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        minHeight: "100vh",
+        flexDirection: "column",
+        background: "linear-gradient(135deg, #e3f0fc 0%, #f8fafc 100%)"
+      }}>
+        <div className="spinner"></div>
+        <p style={{ marginTop: 16, fontSize: 20, color: "#1976d2" }}>กำลังโหลดข้อมูล...</p>
+      </div>
+    );
+  }
 
   if (!data) {
     return (
@@ -106,7 +123,6 @@ export default function FileView() {
     );
   }
 
-  // กำหนดค่า userType และ loginUser จาก localStorage หรือค่าเริ่มต้น
   const userType = localStorage.getItem("userType") || "";
   const loginUser = localStorage.getItem("loginUser") || "";
 
@@ -123,34 +139,43 @@ export default function FileView() {
         alignItems: 'center',
       }}
     >
-      <div style={{ maxWidth: 900, width: '100%' }}>
-        <button
-          onClick={() => navigate("/files")}
-          style={buttonStyle}
-        >
-          ← กลับไปหน้ารายชื่อไฟล์
-        </button>
+      <div style={{ width: '100%' }}>
+        {(userType === "manager" && loginUser === "manager") ? (
+          <button onClick={() => navigate(-1)} style={buttonStyle}>← ย้อนกลับ</button>
+        ) : (
+          <button onClick={() => navigate("/files")} style={buttonStyle}>← กลับไปหน้ารายชื่อไฟล์</button>
+        )}
+
         <h1 style={{
           color: '#1976d2',
-          marginBottom: 12,
+          marginBottom: 20,
           fontWeight: 'bold',
           fontSize: 'clamp(24px, 5vw, 32px)',
-          letterSpacing: 1,
           textAlign: 'center',
         }}>
           ดูไฟล์: {filename}
         </h1>
 
-        {/* ข้อมูลโครงการ */}
-        <Section title="ข้อมูลโครงการ">
+        {/* 🔹 กล่องรวมทั้งหมด Full Screen */}
+        <div
+          style={{
+            background: "#fff",
+            borderRadius: "12px",
+            boxShadow: "0 4px 16px rgba(25,118,210,0.12)",
+            padding: "32px",
+            width: "100%",
+            animation: "fadeIn 0.5s ease-in",
+          }}
+        >
+          {/* ข้อมูลโครงการ */}
+          <h2 style={sectionTitle}>ข้อมูลโครงการ</h2>
           <Table data={[
             { label: 'ชื่อโครงการ', value: data.projectName || '-' },
             { label: 'ปีงบประมาณ', value: data.budgetYear || '-' },
           ]} />
-        </Section>
 
-        {/* หัวหน้าโครงการ */}
-        <Section title="หัวหน้าโครงการ">
+          {/* หัวหน้าโครงการ */}
+          <h2 style={sectionTitle}>หัวหน้าโครงการ</h2>
           <Table data={[
             { label: 'ชื่อหัวหน้าโครงการ', value: data.leaderName || '-' },
             { label: 'ตำแหน่ง', value: data.leaderPosition || '-' },
@@ -158,10 +183,9 @@ export default function FileView() {
             { label: 'โทรศัพท์', value: data.phone || '-' },
             { label: 'Email', value: data.email || '-' },
           ]} />
-        </Section>
 
-        {/* รายละเอียดโครงการ */}
-        <Section title="รายละเอียดโครงการ">
+          {/* รายละเอียดโครงการ */}
+          <h2 style={sectionTitle}>รายละเอียดโครงการ</h2>
           <Table data={[
             { label: 'ยุทธศาสตร์ที่', value: data.strategy || '-' },
             { label: 'หมายเลขโครงการ', value: data.projectCode || '-' },
@@ -171,28 +195,27 @@ export default function FileView() {
             { label: 'พื้นที่เป้าหมาย', value: data.targetArea || '-' },
             { label: 'ตัวชี้วัดเชิงปริมาณ', value: data.indicatorQuant || '-' },
             { label: 'ตัวชี้วัดเชิงคุณภาพ', value: data.indicatorQual || '-' },
-            { label: 'ความสำคัญของโครงการ', value: data.importance || '-' },
+            { label: 'ความสำคัญของโครงการ', value: data.indicatorQual || '-' },
             { label: 'วัตถุประสงค์ของโครงการ', value: <ol style={{ margin: 0, paddingLeft: 20 }}>{parseArray(data.objectives).map((obj, idx) => <li key={idx}>{obj}</li>)}</ol> },
             { label: 'ผลผลิตโครงการ (Output)', value: <ol style={{ margin: 0, paddingLeft: 20 }}>{parseArray(data.outputs).map((out, idx) => <li key={idx}>{out}</li>)}</ol> },
             { label: 'ผลลัพธ์โครงการ (Outcome)', value: <ol style={{ margin: 0, paddingLeft: 20 }}>{parseArray(data.outcomes).map((out, idx) => <li key={idx}>{out}</li>)}</ol> },
             { label: 'งบประมาณรวมทั้งโครงการ', value: data.totalBudget ? Number(data.totalBudget).toLocaleString() + ' บาท' : '-' },
           ]} />
-        </Section>
 
-        {/* หน่วยงานที่เกี่ยวข้อง */}
-        <Section title="หน่วยงานที่เกี่ยวข้อง">
+          {/* หน่วยงานที่เกี่ยวข้อง */}
+          <h2 style={sectionTitle}>หน่วยงานที่เกี่ยวข้อง</h2>
           <Table data={[
             { label: 'หน่วยงานที่รับผิดชอบ', value: <ul style={{ margin: 0, paddingLeft: 20 }}>{parseArray(data.internalUnits).map((unit, idx) => <li key={idx}>{unit}</li>)}</ul> },
             { label: 'หน่วยงานร่วม', value: <ul style={{ margin: 0, paddingLeft: 20 }}>{parseArray(data.externalUnits).map((unit, idx) => <li key={idx}>{unit}</li>)}</ul> },
           ]} />
-        </Section>
 
-        <Link
-          to="/files"
-          style={buttonStyle}
-        >
-          ← กลับไปหน้ารายชื่อไฟล์
-        </Link>
+          {/* แผนที่ */}
+          <h2 style={sectionTitle}>แผนที่โครงการ</h2>
+          <div
+            ref={mapDivRef}
+            style={{ width: "100%", height: "400px", borderRadius: 12, marginTop: 12 }}
+          />
+        </div>
       </div>
 
       {/* ปุ่มกลับ */}
@@ -221,41 +244,22 @@ export default function FileView() {
   );
 }
 
-// คอมโพเนนต์สำหรับ Section
-const Section = ({ title, children }) => (
-  <div style={{ marginTop: 32, animation: 'fadeIn 0.5s ease-in' }}>
-    <h2 style={{
-      color: '#1976d2',
-      fontWeight: 'bold',
-      fontSize: 'clamp(20px, 4vw, 24px)', // responsive font size
-      borderBottom: '2px solid #1976d2',
-      paddingBottom: 4,
-      marginBottom: 12,
-    }}>
-      {title}
-    </h2>
-    {children}
-  </div>
-);
-
-// คอมโพเนนต์สำหรับ Table
+// Table component
 const Table = ({ data }) => (
   <table style={{
-    width: '100%',
-    maxWidth: 800,
-    borderCollapse: 'collapse',
-    background: '#fff',
-    boxShadow: '0 2px 12px rgba(25,118,210,0.08)',
-    marginBottom: 32,
-    borderRadius: '12px',
-    overflow: 'hidden',
-    transition: 'transform 0.3s ease', // เพิ่ม animation
+    width: "100%",
+    borderCollapse: "collapse",
+    background: "#fff",
   }}>
     <tbody>
       {data.map((row, idx) => (
-        <tr key={idx} style={{ '&:hover': { background: '#f0f4f8' } }}>
+        <tr key={idx} style={{ borderBottom: "1px solid #eee" }}>
           <th style={idx === 0 ? thStyleMain : thStyle}>{row.label}</th>
-          <td style={{ ...tdStyle, fontWeight: row.label === 'งบประมาณรวมทั้งโครงการ' ? 'bold' : 'normal', color: row.label === 'งบประมาณรวมทั้งโครงการ' ? '#1976d2' : 'inherit' }}>
+          <td style={{
+            ...tdStyle,
+            fontWeight: row.label === "งบประมาณรวมทั้งโครงการ" ? "bold" : "normal",
+            color: row.label === "งบประมาณรวมทั้งโครงการ" ? "#1976d2" : "inherit"
+          }}>
             {row.value}
           </td>
         </tr>
@@ -264,7 +268,30 @@ const Table = ({ data }) => (
   </table>
 );
 
-// สไตล์สำหรับปุ่ม
+// Styles
+const thStyleMain = {
+  textAlign: "left",
+  background: "#1976d2",
+  color: "#fff",
+  padding: "14px",
+  width: "25%",
+  fontWeight: "bold",
+  verticalAlign: "top",
+};
+
+const thStyle = {
+  textAlign: "left",
+  background: "#f8f9fc",
+  padding: "14px",
+  fontWeight: "normal",
+  verticalAlign: "top",
+};
+
+const tdStyle = {
+  padding: "14px",
+  verticalAlign: "top",
+};
+
 const buttonStyle = {
   marginBottom: 24,
   background: '#1976d2',
@@ -275,35 +302,18 @@ const buttonStyle = {
   fontSize: 18,
   cursor: 'pointer',
   boxShadow: '0 2px 8px #bcd',
-  transition: 'background 0.3s, transform 0.2s', // เพิ่ม transition
   display: 'inline-block',
   textDecoration: 'none',
-  '&:hover': {
-    background: '#1565c0', // สีเข้มขึ้นเมื่อ hover
-    transform: 'scale(1.05)', // ขยายเล็กน้อยเมื่อ hover
-  },
 };
 
-// สไตล์สำหรับหัวตาราง
-const thStyleMain = {
-  textAlign: 'left',
-  background: '#1976d2',
-  color: '#fff',
-  padding: '12px',
-  width: '30%',
-  border: '1px solid #ccc',
-  fontWeight: 'bold',
-};
-const thStyle = {
-  textAlign: 'left',
-  background: '#f0f4f8',
-  padding: '12px',
-  border: '1px solid #ccc',
-  fontWeight: 'normal',
-};
-const tdStyle = {
-  padding: '12px',
-  border: '1px solid #ccc',
+const sectionTitle = {
+  color: "#1976d2",
+  fontWeight: "bold",
+  fontSize: "clamp(20px, 4vw, 24px)",
+  borderBottom: "2px solid #1976d2",
+  paddingBottom: 8,
+  marginBottom: 16,
+  marginTop: 32,
 };
 
 // เพิ่ม keyframes สำหรับ animation
@@ -312,6 +322,18 @@ styleSheet.innerText = `
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  .spinner {
+    border: 6px solid #f3f3f3;
+    border-top: 6px solid #1976d2;
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg);}
+    100% { transform: rotate(360deg);}
   }
 `;
 document.head.appendChild(styleSheet);

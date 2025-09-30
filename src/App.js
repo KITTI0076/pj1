@@ -1,221 +1,129 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation, Route } from "react-router-dom";
+import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate, useLocation, Routes, Route } from "react-router-dom";
 import axios from "axios";
 import Login from "./Login";
 import MapComponent from "./MapComponent";
 import ManagerPage from "./ManagerPage";
+import EditAccount from "./EditAccount";
 
 function App() {
-  const navigate = useNavigate();
   const location = useLocation();
-  const [filename, setFilename] = useState(new URLSearchParams(location.search).get("filename"));
-  const [isLoading, setIsLoading] = useState(false);
-  const [notification, setNotification] = useState(null);
+  const navigate = useNavigate();
 
-  // States สำหรับฟอร์ม
-  const [budgetYear, setBudgetYear] = useState("");
-  const [projectName, setProjectName] = useState("");
-  const [leaderName, setLeaderName] = useState("");
-  const [leaderPosition, setLeaderPosition] = useState("");
-  const [department, setDepartment] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [strategy, setStrategy] = useState("");
-  const [projectCode, setProjectCode] = useState("");
-  const [lawYear, setLawYear] = useState("");
-  const [selectedMissions, setSelectedMissions] = useState(["", "", ""]);
-  const [internalUnits, setInternalUnits] = useState([""]);
-  const [externalUnits, setExternalUnits] = useState([""]);
-  const [internalUnitCount, setInternalUnitCount] = useState("");
-  const [externalUnitCount, setExternalUnitCount] = useState("");
-  const [goal, setGoal] = useState("");
-  const [targetArea, setTargetArea] = useState("");
-  const [indicatorQuant, setIndicatorQuant] = useState("");
-  const [indicatorQual, setIndicatorQual] = useState("");
-  const [projectStatus, setProjectStatus] = useState([]);
-  const [importance, setImportance] = useState("");
-  const [objectives, setObjectives] = useState(["", "", "", ""]);
-  const [outputs, setOutputs] = useState(["", "", "", ""]);
-  const [outcomes, setOutcomes] = useState(["", "", "", ""]);
-  const [lat, setLat] = useState(32.1582615544072);
-  const [lng, setLng] = useState(34.89155037133181);
-  const [totalBudget, setTotalBudget] = useState("");
+  // ใช้ useMemo เพื่อให้ editData คงที่ ไม่เปลี่ยนทุก render
+  const editData = useMemo(() => {
+    return location.state?.fileData ? JSON.parse(location.state.fileData) : null;
+  }, [location.state?.fileData]);
 
-  // ฟังก์ชันจัดการ array inputs
-  const handleInternalChange = (index, value) => {
-    const newUnits = [...internalUnits];
-    newUnits[index] = value;
-    setInternalUnits(newUnits);
-  };
-  const addInternalUnit = () => setInternalUnits([...internalUnits, ""]);
+  // สร้าง state สำหรับฟอร์ม
+  const [form, setForm] = useState({
+    filename: '',
+    budgetYear: '',
+    projectName: '',
+    leaderName: '',
+    leaderPosition: '',
+    department: '',
+    phone: '',
+    email: '',
+    strategy: '',
+    projectCode: '',
+    lawYear: '',
+    selectedMissions: ["", "", ""],
+    internalUnits: [""],
+    externalUnits: [""],
+    projectStatus: [],
+    objectives: ["", "", "", ""],
+    outputs: ["", "", "", ""],
+    outcomes: ["", "", "", ""],
+    lat: 32.1582615544072,
+    lng: 34.89155037133181,
+    totalBudget: '',
+    goal: '',
+    targetArea: '',
+    indicatorQuant: '',
+    indicatorQual: '',
+    importance: '',
+    internalUnitCount: '',
+    externalUnitCount: '',
+  });
 
-  const handleExternalChange = (index, value) => {
-    const newUnits = [...externalUnits];
-    newUnits[index] = value;
-    setExternalUnits(newUnits);
-  };
-  const addExternalUnit = () => setExternalUnits([...externalUnits, ""]);
+  // ถ้าเป็นโหมดแก้ไข ให้เติมข้อมูลเดิมแค่ครั้งเดียว
+  useEffect(() => {
+    if (!editData) return;
+    setForm(prevForm => {
+      if (prevForm.filename === editData.filename) return prevForm;
+      return {
+        ...prevForm,
+        ...editData,
+        selectedMissions: Array.isArray(editData.selectedMissions)
+          ? editData.selectedMissions
+          : (editData.selectedMissions ? JSON.parse(editData.selectedMissions) : ["", "", ""]),
+        internalUnits: Array.isArray(editData.internalUnits)
+          ? editData.internalUnits
+          : (editData.internalUnits ? JSON.parse(editData.internalUnits) : [""]),
+        externalUnits: Array.isArray(editData.externalUnits)
+          ? editData.externalUnits
+          : (editData.externalUnits ? JSON.parse(editData.externalUnits) : [""]),
+        projectStatus: Array.isArray(editData.projectStatus)
+          ? editData.projectStatus
+          : (editData.projectStatus ? JSON.parse(editData.projectStatus) : []),
+        objectives: Array.isArray(editData.objectives)
+          ? editData.objectives
+          : (editData.objectives ? JSON.parse(editData.objectives) : ["", "", "", ""]),
+        outputs: Array.isArray(editData.outputs)
+          ? editData.outputs
+          : (editData.outputs ? JSON.parse(editData.outputs) : ["", "", "", ""]),
+        outcomes: Array.isArray(editData.outcomes)
+          ? editData.outcomes
+          : (editData.outcomes ? JSON.parse(editData.outcomes) : ["", "", "", ""]),
+        goal: editData.goal || '',
+        targetArea: editData.targetArea || '',
+        indicatorQuant: editData.indicatorQuant || '',
+        indicatorQual: editData.indicatorQual || '',
+        importance: editData.importance || '',
+        internalUnitCount: editData.internalUnitCount || '',
+        externalUnitCount: editData.externalUnitCount || '',
+      };
+    });
+  }, [editData]);
 
-  const handleObjectivesChange = (idx, value) => {
-    const arr = [...objectives];
-    arr[idx] = value;
-    setObjectives(arr);
-  };
-  const handleOutputsChange = (idx, value) => {
-    const arr = [...outputs];
-    arr[idx] = value;
-    setOutputs(arr);
-  };
-  const handleOutcomesChange = (idx, value) => {
-    const arr = [...outcomes];
-    arr[idx] = value;
-    setOutcomes(arr);
-  };
-
-  const handleMissionChange = (index, value) => {
-    const newMissions = [...selectedMissions];
-    newMissions[index] = value;
-    setSelectedMissions(newMissions);
-  };
-
-  const handleProjectStatus = (e) => {
-    const { value, checked } = e.target;
-    setProjectStatus((prev) => (checked ? [...prev, value] : prev.filter((v) => v !== value)));
-  };
-
-  // ฟังก์ชันบันทึกหรืออัปเดทข้อมูล
+  // ฟังก์ชันบันทึก/อัพเดท (คงข้อมูลเดิมไว้)
   const handleSaveOrUpdate = async () => {
-    setIsLoading(true);
-    let currentFilename = filename || `${projectName || "project"}_${Date.now()}`;
-    setFilename(currentFilename);
+    const isCreate = !editData;
+    let currentFilename = isCreate
+      ? `${form.projectName || "project"}_${Date.now()}`
+      : form.filename;
 
-    if (!projectName) {
-      setNotification({ type: "error", message: "กรุณากรอกชื่อโครงการ" });
-      setIsLoading(false);
+    // รวมข้อมูลเดิมกับข้อมูลใหม่ (form จะทับ editData เฉพาะฟิลด์ที่แก้ไข)
+    const dataToSave = editData
+      ? { ...editData, ...form, filename: currentFilename }
+      : { ...form, filename: currentFilename };
+
+    if (!form.projectName) {
+      alert("กรุณากรอกชื่อโครงการ");
       return;
     }
 
-    const data = {
-      budgetYear,
-      projectName,
-      leaderName,
-      leaderPosition,
-      department,
-      phone,
-      email,
-      strategy,
-      projectCode,
-      lawYear,
-      selectedMissions,
-      internalUnits,
-      externalUnits,
-      internalUnitCount: Number(internalUnitCount) || 0,
-      externalUnitCount: Number(externalUnitCount) || 0,
-      goal,
-      targetArea,
-      indicatorQuant,
-      indicatorQual,
-      projectStatus,
-      importance,
-      objectives,
-      outputs,
-      outcomes,
-      filename: currentFilename,
-      lat: Number(lat) || 0,
-      lng: Number(lng) || 0,
-      totalBudget: Number(totalBudget) || 0,
-    };
-
     try {
-      await axios.post("http://localhost:5000/api/projects", data);
-      setNotification({ type: "success", message: "บันทึกข้อมูลสำเร็จ" });
-    } catch (e) {
-      setNotification({ type: "error", message: "บันทึกข้อมูลไม่สำเร็จ" });
-    }
-    setIsLoading(false);
-  };
-
-  // ล้างฟอร์ม
-  const clearForm = () => {
-    setBudgetYear("");
-    setProjectName("");
-    setLeaderName("");
-    setLeaderPosition("");
-    setDepartment("");
-    setPhone("");
-    setEmail("");
-    setStrategy("");
-    setProjectCode("");
-    setLawYear("");
-    setSelectedMissions(["", "", ""]);
-    setInternalUnits([""]);
-    setExternalUnits([""]);
-    setInternalUnitCount("");
-    setExternalUnitCount("");
-    setGoal("");
-    setTargetArea("");
-    setIndicatorQuant("");
-    setIndicatorQual("");
-    setProjectStatus([]);
-    setImportance("");
-    setObjectives(["", "", "", ""]);
-    setOutputs(["", "", "", ""]);
-    setOutcomes(["", "", "", ""]);
-    setLat(32.1582615544072);
-    setLng(34.89155037133181);
-    setTotalBudget("");
-  };
-
-  // โหลดข้อมูลเมื่อมี filename
-  useEffect(() => {
-    const newFilenameFromUrl = new URLSearchParams(location.search).get("filename");
-    if (newFilenameFromUrl !== filename) {
-      setFilename(newFilenameFromUrl);
-    }
-
-    const fetchData = async () => {
-      if (filename) {
-        try {
-          const res = await axios.get(`http://localhost:5000/api/projects?filename=${filename}`);
-          const data = res.data;
-          setBudgetYear(data.budgetYear || "");
-          setProjectName(data.projectName || "");
-          setLeaderName(data.leaderName || "");
-          setLeaderPosition(data.leaderPosition || "");
-          setDepartment(data.department || "");
-          setPhone(data.phone || "");
-          setEmail(data.email || "");
-          setStrategy(data.strategy || "");
-          setProjectCode(data.projectCode || "");
-          setLawYear(data.lawYear || "");
-          setSelectedMissions(data.selectedMissions || ["", "", ""]);
-          setInternalUnits(data.internalUnits || [""]);
-          setExternalUnits(data.externalUnits || [""]);
-          setInternalUnitCount(data.internalUnitCount || "");
-          setExternalUnitCount(data.externalUnitCount || "");
-          setGoal(data.goal || "");
-          setTargetArea(data.targetArea || "");
-          setIndicatorQuant(data.indicatorQuant || "");
-          setIndicatorQual(data.indicatorQual || "");
-          setProjectStatus(data.projectStatus || []);
-          setImportance(data.importance || "");
-          setObjectives(data.objectives || ["", "", "", ""]);
-          setOutputs(data.outputs || ["", "", "", ""]);
-          setOutcomes(data.outcomes || ["", "", "", ""]);
-          setLat(data.lat || 32.1582615544072);
-          setLng(data.lng || 34.89155037133181);
-          setTotalBudget(data.totalBudget || "");
-        } catch (e) {
-          clearForm();
-        }
+      if (isCreate) {
+        await axios.post("http://localhost:5000/api/projects", dataToSave);
+        alert("บันทึกข้อมูลสำเร็จ");
       } else {
-        clearForm();
+        await axios.put(
+          `http://localhost:5000/api/projects/${encodeURIComponent(currentFilename)}`,
+          dataToSave
+        );
+        alert("อัพเดทข้อมูลสำเร็จ");
       }
-    };
+      navigate("/files");
+    } catch (e) {
+      alert("บันทึกข้อมูลไม่สำเร็จ");
+    }
+  };
 
-    fetchData();
-    // eslint-disable-next-line
-  }, [filename, location.search]);
+  const handleChange = (key, value) => {
+    setForm(prev => ({ ...prev, [key]: value }));
+  };
 
   // ตรวจสอบสถานะการล็อกอิน
   const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
@@ -247,26 +155,6 @@ function App() {
         }}
       >
         {/* Notification */}
-        {notification && (
-          <div
-            style={{
-              position: "fixed",
-              top: "20px",
-              right: "20px",
-              padding: "20px 40px",
-              borderRadius: "12px",
-              background: notification.type === "success" ? "#4caf50" : "#e53935",
-              color: "#fff",
-              boxShadow: "0 2px 12px rgba(0,0,0,0.2)",
-              zIndex: 1000,
-              animation: "fadeIn 0.3s ease-in",
-              fontSize: "2rem", // ใหญ่ขึ้น
-            }}
-          >
-            {notification.message}
-          </div>
-        )}
-
         {/* User Info and Logout */}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "24px", marginBottom: "40px" }}>
           <span style={{ ...styles.userInfo, background: "#1976d2", color: "#fff", fontSize: "1.5rem" }}>
@@ -306,8 +194,8 @@ function App() {
             type="text"
             placeholder="พ.ศ."
             style={{ ...styles.input, width: "120px", display: "inline-block", fontSize: "1.5rem" }}
-            value={budgetYear}
-            onChange={(e) => setBudgetYear(e.target.value)}
+            value={form.budgetYear}
+            onChange={(e) => handleChange('budgetYear', e.target.value)}
             aria-label="ปีงบประมาณ"
           />
         </h3>
@@ -317,57 +205,57 @@ function App() {
         <Section title="1. ข้อมูลโครงการ">
           <InputField
             label="ชื่อโครงการ"
-            value={projectName}
-            onChange={setProjectName}
-            placeholder="ระบุชื่อโครงการ"
+            value={form.projectName}
+            onChange={(value) => handleChange('projectName', value)}
+            placeholder="กรอกชื่อโครงการ"
           />
           <div style={styles.indent}>
             <InputField
               label="หัวหน้าโครงการ ชื่อ-นามสกุล"
-              value={leaderName}
-              onChange={setLeaderName}
+              value={form.leaderName}
+              onChange={(value) => handleChange('leaderName', value)}
               placeholder="ชื่อ-นามสกุล"
               inline
             />
             <InputField
               label="ตำแหน่ง"
-              value={leaderPosition}
-              onChange={setLeaderPosition}
+              value={form.leaderPosition}
+              onChange={(value) => handleChange('leaderPosition', value)}
               placeholder="ตำแหน่ง"
               inline
             />
             <InputField
               label="คณะ/สำนัก/ศูนย์/สถาบัน"
-              value={department}
-              onChange={setDepartment}
+              value={form.department}
+              onChange={(value) => handleChange('department', value)}
               placeholder="ชื่อหน่วยงาน"
             />
             <InputField
               label="โทรศัพท์"
-              value={phone}
-              onChange={setPhone}
+              value={form.phone}
+              onChange={(value) => handleChange('phone', value)}
               placeholder="เบอร์โทรศัพท์"
               inline
             />
             <InputField
               label="E-mail"
               type="email"
-              value={email}
-              onChange={setEmail}
+              value={form.email}
+              onChange={(value) => handleChange('email', value)}
               placeholder="example@email.com"
               inline
             />
             <InputField
               label="ยุทธศาสตร์ที่"
-              value={strategy}
-              onChange={setStrategy}
+              value={form.strategy}
+              onChange={(value) => handleChange('strategy', value)}
               placeholder="เช่น 1. การพัฒนาท้องถิ่น"
             />
           </div>
           <InputField
             label="หมายเลขโครงการ"
-            value={projectCode}
-            onChange={setProjectCode}
+            value={form.projectCode}
+            onChange={(value) => handleChange('projectCode', value)}
             placeholder="กรอกหมายเลขโครงการ"
           />
         </Section>
@@ -380,19 +268,23 @@ function App() {
               type="text"
               placeholder=""
               style={{ ...styles.input, width: "80px", display: "inline-block" }}
-              value={lawYear}
-              onChange={(e) => setLawYear(e.target.value)}
+              value={form.lawYear}
+              onChange={(e) => handleChange('lawYear', e.target.value)}
               aria-label="ปี พ.ร.บ."
             />{" "}
-            มาตรา 7 ในการดำเนินงานเพื่อให้บรรลุวัตถุประสงค์ตามมาตรา 7
+            มาตรา 8 ในการดำเนินงานเพื่อให้บรรลุวัตถุประสงค์ตามมาตรา 7
           </p>
           <p style={{ ...styles.indent, fontSize: "18px" }}>เลือกตามสอดคล้องกับมาตรา 8 ได้มากกว่า 1 รายการ</p>
           {[...Array(3)].map((_, i) => (
             <select
               key={i}
               style={{ ...styles.select, marginLeft: "40px" }}
-              value={selectedMissions[i]}
-              onChange={(e) => handleMissionChange(i, e.target.value)}
+              value={form.selectedMissions[i]}
+              onChange={(e) => {
+                const newMissions = [...form.selectedMissions];
+                newMissions[i] = e.target.value;
+                handleChange('selectedMissions', newMissions);
+              }}
               aria-label={`เลือกพันธกิจที่ ${i + 1}`}
             >
               <option value="">-- กรุณาเลือกรายการที่เกี่ยวข้องกับโครงการ --</option>
@@ -416,26 +308,30 @@ function App() {
               <input
                 type="text"
                 style={{ ...styles.input, width: "100px", display: "inline-block" }}
-                value={internalUnitCount}
-                onChange={(e) => setInternalUnitCount(e.target.value)}
+                value={form.internalUnitCount}
+                onChange={(e) => handleChange('internalUnitCount', e.target.value)}
                 aria-label="จำนวนหน่วยงานภายใน"
               /> หน่วยงาน
             </p>
             <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
-              {internalUnits.map((unit, i) => (
+              {form.internalUnits.map((unit, i) => (
                 <li key={i} style={{ fontSize: "18px" }}>
                   <input
                     type="text"
                     placeholder={`หน่วยงานภายใน ${i + 1}`}
                     style={styles.input}
                     value={unit}
-                    onChange={(e) => handleInternalChange(i, e.target.value)}
+                    onChange={(e) => {
+                      const newUnits = [...form.internalUnits];
+                      newUnits[i] = e.target.value;
+                      handleChange('internalUnits', newUnits);
+                    }}
                     aria-label={`หน่วยงานภายใน ${i + 1}`}
                   />
                 </li>
               ))}
             </ol>
-            <button onClick={addInternalUnit} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายใน">
+            <button onClick={() => handleChange('internalUnits', [...form.internalUnits, ""])} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายใน">
               + เพิ่มหน่วยงานภายใน
             </button>
             <p style={{ fontSize: "18px" }}>
@@ -443,26 +339,30 @@ function App() {
               <input
                 type="text"
                 style={{ ...styles.input, width: "100px", display: "inline-block" }}
-                value={externalUnitCount}
-                onChange={(e) => setExternalUnitCount(e.target.value)}
+                value={form.externalUnitCount}
+                onChange={(e) => handleChange('externalUnitCount', e.target.value)}
                 aria-label="จำนวนหน่วยงานภายนอก"
               /> หน่วยงาน
             </p>
             <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
-              {externalUnits.map((unit, i) => (
+              {form.externalUnits.map((unit, i) => (
                 <li key={i} style={{ fontSize: "18px" }}>
                   <input
                     type="text"
                     placeholder={`หน่วยงานภายนอก ${i + 1}`}
                     style={styles.input}
                     value={unit}
-                    onChange={(e) => handleExternalChange(i, e.target.value)}
+                    onChange={(e) => {
+                      const newUnits = [...form.externalUnits];
+                      newUnits[i] = e.target.value;
+                      handleChange('externalUnits', newUnits);
+                    }}
                     aria-label={`หน่วยงานภายนอก ${i + 1}`}
                   />
                 </li>
               ))}
             </ol>
-            <button onClick={addExternalUnit} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายนอก">
+            <button onClick={() => handleChange('externalUnits', [...form.externalUnits, ""])} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายนอก">
               + เพิ่มหน่วยงานภายนอก
             </button>
           </div>
@@ -474,8 +374,8 @@ function App() {
             style={styles.textarea}
             rows={4}
             placeholder="ระบุเป้าหมายของโครงการ..."
-            value={goal}
-            onChange={(e) => setGoal(e.target.value)}
+            value={form.goal}
+            onChange={(e) => handleChange('goal', e.target.value)}
             aria-label="เป้าหมายของโครงการ"
           ></textarea>
         </Section>
@@ -483,8 +383,8 @@ function App() {
         {/* Section 5: พื้นที่เป้าหมาย */}
         <Section title="5. พื้นที่เป้าหมาย">
           <InputField
-            value={targetArea}
-            onChange={setTargetArea}
+            value={form.targetArea}
+            onChange={(value) => handleChange('targetArea', value)}
             placeholder="ระบุพื้นที่ดำเนินโครงการ"
           />
         </Section>
@@ -496,8 +396,8 @@ function App() {
             style={styles.textarea}
             rows={4}
             placeholder="ระบุตัวชี้วัดเชิงปริมาณ..."
-            value={indicatorQuant}
-            onChange={(e) => setIndicatorQuant(e.target.value)}
+            value={form.indicatorQuant}
+            onChange={(e) => handleChange('indicatorQuant', e.target.value)}
             aria-label="ตัวชี้วัดเชิงปริมาณ"
           ></textarea>
           <h3 style={{ ...styles.h3, fontSize: "clamp(20px, 4vw, 24px)" }}>เชิงคุณภาพ</h3>
@@ -505,8 +405,8 @@ function App() {
             style={styles.textarea}
             rows={4}
             placeholder="ระบุตัวชี้วัดเชิงคุณภาพ..."
-            value={indicatorQual}
-            onChange={(e) => setIndicatorQual(e.target.value)}
+            value={form.indicatorQual}
+            onChange={(e) => handleChange('indicatorQual', e.target.value)}
             aria-label="ตัวชี้วัดเชิงคุณภาพ"
           ></textarea>
         </Section>
@@ -519,8 +419,11 @@ function App() {
                 type="checkbox"
                 name="projectStatus"
                 value="งานยุทธศาสตร์"
-                checked={projectStatus.includes("งานยุทธศาสตร์")}
-                onChange={handleProjectStatus}
+                checked={form.projectStatus.includes("งานยุทธศาสตร์")}
+                onChange={(e) => {
+                  const { value, checked } = e.target;
+                  handleChange('projectStatus', checked ? [...form.projectStatus, value] : form.projectStatus.filter((v) => v !== value));
+                }}
                 style={{ marginRight: "12px", transform: "scale(1.2)" }}
               />
               งานยุทธศาสตร์
@@ -530,8 +433,11 @@ function App() {
                 type="checkbox"
                 name="projectStatus"
                 value="งานพื้นฐาน/งานประจำ/งานตามภารกิจ"
-                checked={projectStatus.includes("งานพื้นฐาน/งานประจำ/งานตามภารกิจ")}
-                onChange={handleProjectStatus}
+                checked={form.projectStatus.includes("งานพื้นฐาน/งานประจำ/งานตามภารกิจ")}
+                onChange={(e) => {
+                  const { value, checked } = e.target;
+                  handleChange('projectStatus', checked ? [...form.projectStatus, value] : form.projectStatus.filter((v) => v !== value));
+                }}
                 style={{ marginRight: "12px", transform: "scale(1.2)" }}
               />
               งานพื้นฐาน/งานประจำ/งานตามภารกิจ
@@ -545,8 +451,8 @@ function App() {
             style={styles.textarea}
             rows={4}
             placeholder="ความสำคัญของโครงการ/หลักการและเหตุผล..."
-            value={importance}
-            onChange={(e) => setImportance(e.target.value)}
+            value={form.importance}
+            onChange={(e) => handleChange('importance', e.target.value)}
             aria-label="ความสำคัญของโครงการ"
           ></textarea>
         </Section>
@@ -554,12 +460,16 @@ function App() {
         {/* Section 9: วัตถุประสงค์ของโครงการ */}
         <Section title="9. วัตถุประสงค์ของโครงการ">
           <ol style={{ fontSize: "18px" }}>
-            {objectives.map((obj, idx) => (
+            {form.objectives.map((obj, idx) => (
               <li key={idx}>
                 <InputField
                   placeholder={`9.${idx + 1} _______________________________`}
                   value={obj}
-                  onChange={(value) => handleObjectivesChange(idx, value)}
+                  onChange={(value) => {
+                    const arr = [...form.objectives];
+                    arr[idx] = value;
+                    handleChange('objectives', arr);
+                  }}
                   aria-label={`วัตถุประสงค์ที่ ${idx + 1}`}
                 />
               </li>
@@ -570,12 +480,16 @@ function App() {
         {/* Section 10: ผลผลิตโครงการ */}
         <Section title="10. ผลผลิตโครงการ (Output)">
           <ol style={{ fontSize: "18px" }}>
-            {outputs.map((out, idx) => (
+            {form.outputs.map((out, idx) => (
               <li key={idx}>
                 <InputField
                   placeholder={`10.${idx + 1} _______________________________`}
                   value={out}
-                  onChange={(value) => handleOutputsChange(idx, value)}
+                  onChange={(value) => {
+                    const arr = [...form.outputs];
+                    arr[idx] = value;
+                    handleChange('outputs', arr);
+                  }}
                   aria-label={`ผลผลิตที่ ${idx + 1}`}
                 />
               </li>
@@ -586,12 +500,16 @@ function App() {
         {/* Section 11: ผลลัพธ์โครงการ */}
         <Section title="11. ผลลัพธ์โครงการ (Outcome)">
           <ol style={{ fontSize: "18px" }}>
-            {outcomes.map((out, idx) => (
+            {form.outcomes.map((out, idx) => (
               <li key={idx}>
                 <InputField
                   placeholder={`11.${idx + 1} _______________________________`}
                   value={out}
-                  onChange={(value) => handleOutcomesChange(idx, value)}
+                  onChange={(value) => {
+                    const arr = [...form.outcomes];
+                    arr[idx] = value;
+                    handleChange('outcomes', arr);
+                  }}
                   aria-label={`ผลลัพธ์ที่ ${idx + 1}`}
                 />
               </li>
@@ -606,8 +524,8 @@ function App() {
             min="0"
             step="1"
             placeholder="กรอกงบประมาณ (ตัวเลขเท่านั้น)"
-            value={totalBudget}
-            onChange={(value) => setTotalBudget(value.replace(/\D/g, ""))}
+            value={form.totalBudget}
+            onChange={(value) => handleChange('totalBudget', value.replace(/\D/g, ""))}
             aria-label="งบประมาณรวม"
           />
         </Section>
@@ -615,15 +533,15 @@ function App() {
         {/* Map Section */}
         <Section title="พื้นที่ดำเนินโครงการ">
           <div style={{ maxWidth: "600px", margin: "0 auto" }}>
-            <MapComponent lat={lat} setLat={setLat} lng={lng} setLng={setLng} />
+            <MapComponent lat={form.lat} setLat={(lat) => handleChange('lat', lat)} lng={form.lng} setLng={(lng) => handleChange('lng', lng)} />
           </div>
         </Section>
 
         {/* Save Button */}
         <SaveButton
           onSave={handleSaveOrUpdate}
-          label={filename ? "อัปเดท" : "บันทึก"}
-          isLoading={isLoading}
+          label={editData ? "อัปเดท" : "บันทึก"}
+          isLoading={false}
         />
 
         {/* CSS Keyframes */}
@@ -668,8 +586,6 @@ const InputField = ({ label, value, onChange, placeholder, type = "text", inline
       style={{
         ...styles.input,
         marginLeft: inline ? "12px" : "0",
-        transition: "border-color 0.2s, box-shadow 0.2s",
-        ":focus": { borderColor: "#1976d2", boxShadow: "0 0 5px rgba(25,118,210,0.3)" },
       }}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -802,5 +718,12 @@ const styles = {
     fontSize: "1.3rem",
   },
 };
+
+// ในส่วน <Routes> ของ react-router-dom
+<Routes>
+  {/* ...existing routes... */}
+  <Route path="/edit-account" element={<EditAccount />} />
+  {/* ...existing routes... */}
+</Routes>
 
 export default App;

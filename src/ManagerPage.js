@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MdLocationOn } from "react-icons/md";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function ManagerPage() {
   const loginUser = localStorage.getItem("loginUser") || "";
@@ -14,20 +15,21 @@ export default function ManagerPage() {
   const [search, setSearch] = useState("");
   const [budgetYearSearch, setBudgetYearSearch] = useState("");
 
+  const navigate = useNavigate();
+
   useEffect(() => {
-    const filesDataRaw = localStorage.getItem("files");
-    const filesData = filesDataRaw ? JSON.parse(filesDataRaw) : {};
-    const allProjects = Object.values(filesData).map((file, idx) => {
-      const obj = typeof file === "string" ? JSON.parse(file) : file;
-      return {
-        id: obj.id || idx,
-        name: obj.projectName || obj.name || `โครงการที่ ${idx + 1}`,
-        lat: obj.lat,
-        lng: obj.lng,
-        budgetYear: obj.budgetYear || "",
-      };
-    });
-    setRecords(allProjects);
+    fetch("http://localhost:5000/api/projects")
+      .then(res => res.json())
+      .then(data => {
+        const allProjects = data.map((obj, idx) => ({
+          id: obj.filename || idx,
+          name: obj.projectName || obj.name || `โครงการที่ ${idx + 1}`,
+          lat: obj.lat,
+          lng: obj.lng,
+          budgetYear: obj.budgetYear || "",
+        }));
+        setRecords(allProjects);
+      });
   }, []);
 
   const filteredRecords = records.filter(rec => {
@@ -107,6 +109,31 @@ export default function ManagerPage() {
         flexDirection: "column",
       }}
     >
+      {/* ปุ่มออกจากระบบ (DEBUG) */}
+      <button
+        onClick={() => {
+          localStorage.clear();
+          navigate("/login");
+        }}
+        style={{
+          position: "fixed",
+          right: "20px",
+          top: "20px",
+          background: "red",
+          outline: "3px solid yellow",
+          color: "#fff",
+          border: "none",
+          padding: "15px 25px",
+          fontSize: "18px",
+          fontWeight: "bold",
+          borderRadius: "8px",
+          cursor: "pointer",
+          zIndex: 99999,
+        }}
+      >
+        ออกจากระบบ
+      </button>
+
       {/* หัวข้อ */}
       <div style={{ margin: "32px 0 24px 0", textAlign: "center" }}>
         <h1 style={{
@@ -123,6 +150,7 @@ export default function ManagerPage() {
           กรณีศึกษาคณะวิทยาศาสตร์และเทคโนโลยี
         </div>
       </div>
+
       <div style={{ flex: 1, display: "flex", gap: 32, margin: 32, position: "relative" }}>
         {/* รายชื่อโครงการ */}
         <div style={{
@@ -203,16 +231,18 @@ export default function ManagerPage() {
               >
                 <MdLocationOn style={{ fontSize: 26, color: "#1976d2", marginRight: 12 }} />
                 <div style={{ flex: 1 }}>
-                  <strong
+                  <Link
+                    to={`/files/${encodeURIComponent(rec.id)}`}
                     style={{
                       color: "#1976d2",
                       cursor: "pointer",
                       fontSize: 15,
+                      fontWeight: "bold",
+                      textDecoration: "underline"
                     }}
-                    onClick={() => window.location.href = `/files/${encodeURIComponent(rec.name)}`}
                   >
                     {rec.name}
-                  </strong>
+                  </Link>
                   <br />
                   <span style={{ fontSize: 13, color: "#666" }}>
                     {rec.budgetYear ? `ปีงบ: ${rec.budgetYear}` : "ไม่ระบุปี"}

@@ -10,6 +10,7 @@ import UserDetail from './UserDetail';
 import Login from './Login';
 import MapRecords from './MapRecords';
 import ManagerPage from './ManagerPage'; // เพิ่ม import
+import EditAccount from './EditAccount'; // เพิ่ม import
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
@@ -23,6 +24,7 @@ root.render(
       <Route path="/user/:fileName" element={<UserDetail />} />
       <Route path="/map-records" element={<MapRecords />} />
       <Route path="/manager" element={<ManagerPage />} /> {/* เพิ่ม Route สำหรับ ManagerPage */}
+      <Route path="/edit-account" element={<EditAccount />} /> {/* เพิ่ม Route สำหรับ EditAccount */}
     </Routes>
   </BrowserRouter>
 );

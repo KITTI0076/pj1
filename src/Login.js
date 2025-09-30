@@ -1,33 +1,41 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import ManagerPage from "./ManagerPage";
+import axios from "axios";
 
 export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [users, setUsers] = useState([]);
   const navigate = useNavigate();
 
-  const handleLogin = e => {
+  useEffect(() => {
+    axios
+      .get("http://localhost:5000/api/users")
+      .then((res) => setUsers(res.data))
+      .catch(() => setUsers([]));
+  }, []);
+
+  const handleLogin = (e) => {
     e.preventDefault();
     setError("");
 
-    if (username === "manager" && password === "9999") {
+    // ตรวจสอบกับข้อมูล users ที่ดึงมาจาก backend
+    const found = users.find(
+      (u) => u.username === username && u.password === password
+    );
+    if (found) {
       localStorage.setItem("isLoggedIn", "true");
-      localStorage.setItem("userType", "manager");
-      localStorage.setItem("loginUser", username);
-      navigate("/manager");
-    } else if (username === "admin" && password === "1234") {
-      localStorage.setItem("isLoggedIn", "true");
-      localStorage.setItem("userType", "admin");
-      localStorage.setItem("loginUser", username);
-      navigate("/files");
-    } else if (username === "เจ้าหน้าที่บันทึกข้อมูล" && password === "5678") {
-      localStorage.setItem("isLoggedIn", "true");
-      localStorage.setItem("userType", "staff");
-      localStorage.setItem("loginUser", username);
-      navigate("/files");
+      localStorage.setItem("userType", found.userType);
+      localStorage.setItem("loginUser", found.username);
+
+      // นำทางตาม userType
+      if (found.userType === "manager") {
+        navigate("/manager");
+      } else {
+        navigate("/files");
+      }
     } else {
       setError("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
     }
@@ -41,141 +49,149 @@ export default function Login() {
   };
 
   return (
-    <div style={{ 
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-      alignItems: "center",
-      minHeight: "100vh",
-      background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-      fontFamily: "Arial, sans-serif"
-    }}>
-      {/* หัวข้อเข้าๆ */}
-      <h1 style={{
-        color: "#fff",
-        fontWeight: "bold",
-        fontSize: "clamp(22px, 4vw, 28px)",
-        textAlign: "center",
-        marginBottom: 32,
-        textShadow: "0 2px 8px #764ba2"
-      }}>
-        ระบบจัดการฐานข้อมูลโครงการยุทธศาสตร์มหาวิทยาลัยราชภัฏเลย<br />
-        เพื่อการพัฒนาท้องถิ่น<br />
+    <div style={styles.container}>
+      <h1 style={styles.title}>
+        ระบบจัดการฐานข้อมูลโครงการยุทธศาสตร์มหาวิทยาลัยราชภัฏเลย
+        <br />
+        เพื่อการพัฒนาท้องถิ่น
+        <br />
         กรณีศึกษาคณะวิทยาศาสตร์และเทคโนโลยี
       </h1>
-      <div style={{
-        background: "#fff",
-        padding: "40px 32px",
-        borderRadius: "20px",
-        boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
-        width: "100%",
-        maxWidth: "380px"
-      }}>
-        <h2 style={{ textAlign: "center", marginBottom: 24, color: "#333" }}>เข้าสู่ระบบ</h2>
-        
+
+      <div style={styles.formBox}>
+        <h2 style={styles.formTitle}>เข้าสู่ระบบ</h2>
+
         <form onSubmit={handleLogin}>
           <input
             type="text"
             placeholder="ชื่อผู้ใช้"
             value={username}
-            onChange={e => setUsername(e.target.value)}
-            style={{
-              width: "100%",
-              marginBottom: 16,
-              padding: "12px 14px",
-              fontSize: 16,
-              borderRadius: 12,
-              border: "1px solid #ddd",
-              outline: "none",
-              transition: "all 0.2s"
-            }}
+            onChange={(e) => setUsername(e.target.value)}
+            style={styles.input}
             required
-            onFocus={e => e.target.style.border = "1px solid #667eea"}
-            onBlur={e => e.target.style.border = "1px solid #ddd"}
           />
-          <div style={{ position: "relative", marginBottom: 16 }}>
+
+          <div style={{ position: "relative" }}>
             <input
               type={showPassword ? "text" : "password"}
               placeholder="รหัสผ่าน"
               value={password}
-              onChange={e => setPassword(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px 14px",
-                fontSize: 16,
-                borderRadius: 12,
-                border: "1px solid #ddd",
-                outline: "none",
-                transition: "all 0.2s"
-              }}
+              onChange={(e) => setPassword(e.target.value)}
+              style={styles.input}
               required
-              onFocus={e => e.target.style.border = "1px solid #667eea"}
-              onBlur={e => e.target.style.border = "1px solid #ddd"}
             />
             <button
               type="button"
-              onClick={() => setShowPassword(v => !v)}
-              style={{
-                position: "absolute",
-                right: 10,
-                top: "50%",
-                transform: "translateY(-50%)",
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: "#764ba2",
-                fontSize: 16,
-                padding: 0
-              }}
-              tabIndex={-1}
-              aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+              onClick={() => setShowPassword((v) => !v)}
+              style={styles.toggleBtn}
             >
               {showPassword ? "ซ่อน" : "แสดง"}
             </button>
           </div>
-          {error && <p style={{ color: "red", marginBottom: 16, textAlign: "center" }}>{error}</p>}
-          <button
-            type="submit"
-            style={{
-              width: "100%",
-              padding: "12px",
-              fontSize: 16,
-              background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 12,
-              cursor: "pointer",
-              fontWeight: "bold",
-              transition: "transform 0.2s"
-            }}
-            onMouseEnter={e => e.target.style.transform = "scale(1.02)"}
-            onMouseLeave={e => e.target.style.transform = "scale(1)"}
-          >
+
+          {error && <p style={styles.error}>{error}</p>}
+
+          <button type="submit" style={styles.loginBtn}>
             เข้าสู่ระบบ
           </button>
         </form>
 
-        <button
-          onClick={handleGuestLogin}
-          style={{
-            width: "100%",
-            marginTop: 16,
-            padding: "12px",
-            fontSize: 16,
-            background: "#f5f5f5",
-            color: "#333",
-            border: "1px solid #ddd",
-            borderRadius: 12,
-            cursor: "pointer",
-            fontWeight: "bold",
-            transition: "background 0.2s"
-          }}
-          onMouseEnter={e => e.target.style.background = "#eee"}
-          onMouseLeave={e => e.target.style.background = "#f5f5f5"}
-        >
+        <button onClick={handleGuestLogin} style={styles.guestBtn}>
           เข้าสู่ระบบผู้เข้าใช้ทั่วไป
         </button>
       </div>
     </div>
   );
 }
+
+// Styles
+const styles = {
+  container: {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: "100vh",
+    background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+    fontFamily: "Arial, sans-serif",
+    padding: "0 16px",
+  },
+  title: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: "clamp(22px, 4vw, 28px)",
+    textAlign: "center",
+    marginBottom: 32,
+    lineHeight: 1.4,
+    textShadow: "0 2px 8px #764ba2",
+  },
+  formBox: {
+    background: "#fff",
+    padding: "40px 32px",
+    borderRadius: 20,
+    boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
+    width: "100%",
+    maxWidth: 380,
+    transition: "all 0.3s",
+  },
+  formTitle: {
+    textAlign: "center",
+    marginBottom: 24,
+    color: "#333",
+    fontSize: 20,
+  },
+  input: {
+    width: "100%",
+    marginBottom: 16,
+    padding: "12px 14px",
+    fontSize: 16,
+    borderRadius: 12,
+    border: "1px solid #ddd",
+    outline: "none",
+    transition: "all 0.2s",
+  },
+  toggleBtn: {
+    position: "absolute",
+    right: 10,
+    top: "50%",
+    transform: "translateY(-50%)",
+    background: "none",
+    border: "none",
+    cursor: "pointer",
+    color: "#764ba2",
+    fontSize: 14,
+    fontWeight: "bold",
+    padding: 0,
+  },
+  error: {
+    color: "red",
+    marginBottom: 16,
+    textAlign: "center",
+    fontWeight: "bold",
+  },
+  loginBtn: {
+    width: "100%",
+    padding: 12,
+    fontSize: 16,
+    background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+    color: "#fff",
+    border: "none",
+    borderRadius: 12,
+    cursor: "pointer",
+    fontWeight: "bold",
+    marginBottom: 12,
+    transition: "all 0.2s",
+  },
+  guestBtn: {
+    width: "100%",
+    padding: 12,
+    fontSize: 16,
+    background: "#f5f5f5",
+    color: "#333",
+    border: "1px solid #ddd",
+    borderRadius: 12,
+    cursor: "pointer",
+    fontWeight: "bold",
+    transition: "all 0.2s",
+  },
+};
